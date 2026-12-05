@@ -1,0 +1,60 @@
+HOW TO READ THE SEND TIME HEATMAPS (send time page)
+Page: send-time-optimization.html
+
+CLICK RATE GRID
+
+The big number in each cell is the click rate. It is the share of delivered
+emails that got a real click within 72 hours of the send, for campaigns that
+started in that 3-hour window. 0.150 means 0.150 %, about 1.5 clickers per
+1,000 emails delivered.
+
+The small "n" under it is how many campaigns were sent in that window.
+n11 means 11 sends. The higher n is, the more the cell can be trusted.
+
+The colour compares the cell with that country's own average, never with
+other countries. Some countries click several times more than others at any
+hour, so comparing across countries would only show the busiest one in blue.
+
+  Dark blue    over 1.5x the country's average
+  Light blue   1.15x to 1.5x
+  Grey         about average, 0.85x to 1.15x
+  Light red    0.6x to 0.85x
+  Dark red     under 0.6x
+  Faded        fewer than 3 sends, could be luck
+  Empty        we never sent in that window
+
+In short: blue means better than usual for that country, red means worse,
+grey means about normal.
+
+WORKED EXAMPLE (invented numbers), one country in local time, average click rate 0.120 %
+
+  Window   Click rate   vs average   Sends   Colour
+  00-03    0.230 %      1.92x        3       dark blue, only 3 sends
+  09-12    0.145 %      1.21x        10      light blue
+  12-15    0.096 %      0.80x        15      light red
+  15-18    0.100 %      0.83x        12      light red
+  18-21    0.124 %      1.03x        8       grey
+
+09:00 to 12:00 is the best window with real volume behind it. 12:00 to 15:00
+is where this country is sent most often, and it is below average. 00:00 to
+03:00 looks best but rests on 3 sends, so it is a hint, not a result. That is
+why the recommendations only make a call when a window has at least 4 sends,
+and Moderate needs at least 5 sends on both sides.
+
+LEFT AND RIGHT GRIDS
+
+Same campaigns. The left grid uses the recipient's local clock, so use it to
+decide when to send. The right grid uses HQ time, so use it to know what
+to type into the scheduler.
+
+OPEN RATE GRID
+
+Same colour logic, but the number is the open rate. Opens include automatic
+opens by Apple Mail Privacy Protection and some scanners, so click rate is
+the number to trust.
+
+"WHEN CLIENTS CLICK" GRID
+
+Different logic. One blue shade per hour, darker means more of that
+country's clicks happen in that hour. It shows when people read email, with
+no good or bad.

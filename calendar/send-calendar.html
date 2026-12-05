@@ -1,0 +1,410 @@
+<title>Send Calendar</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<style>
+/* Layout: the day itself is the page. A large date headline, then one tall HQ-time grid where each country's
+   send window is an event, like a departures board for email. Month picker and "open now" sit quietly on the left. */
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --ink: #12161d; --ink2: #434a55; --muted: #6f7682; --rule: #dfe3e9; --rule2: #eef0f3;
+  --accent: #2a78d6; --accent-soft: #e1ecfa; --office: #ebf0f7;
+  --move: #2a78d6; --move-ink: #ffffff; --keep: #2f7d4f; --keep-bg: #e3f1e8; --test: #9a6200; --test-bg: #fbf0db;
+  --now: #d0442f; --dst: #b07000;
+  --display: "Barlow Semi Condensed", "Arial Narrow", system-ui, sans-serif;
+  --body: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --hour: 76px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #15181d; --surface: #1c2026; --ink: #edf0f4; --ink2: #bcc2cb; --muted: #8d939d; --rule: #2e333b; --rule2: #252a31;
+  --accent: #6aa6ee; --accent-soft: #1e3452; --office: #232932;
+  --move: #5b9ae8; --move-ink: #0e1219; --keep: #62c48f; --keep-bg: #183426; --test: #e6a83f; --test-bg: #3a2d13;
+  --now: #f06b55; --dst: #e6a83f; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #15181d; --surface: #1c2026; --ink: #edf0f4; --ink2: #bcc2cb; --muted: #8d939d; --rule: #2e333b; --rule2: #252a31;
+  --accent: #6aa6ee; --accent-soft: #1e3452; --office: #20252c;
+  --move: #5b9ae8; --move-ink: #0e1219; --keep: #62c48f; --keep-bg: #183426; --test: #e6a83f; --test-bg: #3a2d13;
+  --now: #f06b55; --dst: #e6a83f; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 16px/1.5 var(--body); font-variant-numeric: tabular-nums; }
+.wrap { max-width: 1440px; margin: 0 auto; padding-block: 24px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 18px; }
+.wrap > * { min-width: 0; }
+p { margin: 0; }
+
+button { font: 500 15px var(--body); color: var(--ink); background: var(--surface); border: 1px solid var(--rule);
+  border-radius: 8px; padding: 6px 14px; min-height: 38px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.icon { min-width: 38px; padding: 0; font-size: 20px; line-height: 1; }
+
+/* top: brand, the date as headline, controls */
+.top { display: flex; flex-wrap: wrap; align-items: end; gap: 14px 24px; }
+.title { display: grid; gap: 2px; min-width: 0; }
+.brand { font: 600 15px var(--display); color: var(--accent); }
+.date { font: 700 clamp(32px, 5vw, 52px)/1 var(--display); letter-spacing: -.01em; margin: 0; text-wrap: balance; }
+.season { font-size: 15px; color: var(--muted); }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-left: auto; }
+.copied { font-size: 14px; color: var(--keep); }
+.banner { border: 1px solid var(--dst); background: var(--test-bg); border-radius: 8px; padding: 10px 14px; font-size: 15px; }
+
+/* shell */
+.shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 900px) { .shell { grid-template-columns: minmax(0, 1fr); } }
+.side { display: grid; gap: 26px; position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); }
+@media (max-width: 900px) { .side { position: static; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); } }
+.side h2 { font: 600 17px var(--display); margin: 0 0 8px; }
+
+/* mini month */
+.mhead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.mhead b { font: 600 18px var(--display); }
+.mhead .icon { min-height: 32px; min-width: 32px; font-size: 17px; border-color: transparent; background: transparent; }
+.mhead .icon:hover { border-color: var(--rule); }
+.month { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.month .dow { font-size: 12.5px; color: var(--muted); padding-bottom: 4px; }
+.month button { border: 0; background: transparent; min-height: 33px; padding: 0; border-radius: 999px; font: 500 14px var(--body);
+  position: relative; color: var(--ink); }
+.month button.out { color: var(--muted); opacity: .5; }
+.month button.we { color: var(--muted); }
+.month button:hover { background: var(--accent-soft); }
+.month button.today { box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent); font-weight: 600; }
+.month button.sel { background: var(--accent); color: var(--move-ink); font-weight: 600; }
+.month button.dst::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px;
+  border-radius: 50%; background: var(--dst); }
+.month button.sel.dst::after { background: var(--move-ink); }
+.mnote { font-size: 13.5px; color: var(--muted); margin-top: 8px; line-height: 1.45; }
+.mnote .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--dst); vertical-align: 2px; margin-right: 5px; }
+
+.openlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 15px; }
+.openlist li { display: flex; justify-content: space-between; gap: 8px; }
+.openlist .t { color: var(--ink2); white-space: nowrap; }
+.livedot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--now); margin-right: 7px; vertical-align: 1px; }
+.quiet { font-size: 15px; color: var(--muted); }
+
+.legend { display: grid; gap: 7px; font-size: 14.5px; color: var(--ink2); }
+.sw { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 8px; }
+.sw.move { background: var(--move); }
+.sw.keep { background: var(--keep-bg); border: 1px solid var(--keep); }
+.sw.test { background: var(--test-bg); border: 1.5px dashed var(--test); }
+
+/* the day grid, the main object */
+.cal { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; }
+.calscroll { overflow-x: auto; overflow-y: hidden; }
+.calinner { min-width: 760px; }
+.colhead { display: grid; grid-template-columns: 72px 1fr; border-bottom: 1px solid var(--rule); font-size: 14px; color: var(--muted); }
+.colhead div { padding: 10px 12px; }
+.colhead div:first-child { text-align: right; padding-right: 10px; }
+.colhead div + div { border-left: 1px solid var(--rule); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.colhead strong { color: var(--ink); font-weight: 600; }
+.body { display: grid; grid-template-columns: 72px 1fr; position: relative; }
+.hours { position: relative; }
+.hours span { position: absolute; right: 10px; transform: translateY(-50%); font: 500 14px var(--body); color: var(--muted); }
+.lane { position: relative; border-left: 1px solid var(--rule); }
+.hline { position: absolute; left: 0; right: 0; height: 1px; background: var(--rule2); }
+.hline.half { background: transparent; border-top: 1px dashed var(--rule2); height: 0; }
+.officeband { position: absolute; left: 0; right: 0; background: var(--office); }
+
+.ev { position: absolute; border-radius: 8px; padding: 8px 10px; overflow: hidden; display: flex; flex-direction: column; gap: 3px;
+  border: 1px solid transparent; box-shadow: 0 0 0 2px var(--surface); }
+.ev b { font: 600 18px/1.1 var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev .lt { font: 600 14.5px/1.25 var(--body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev .cy { font-size: 13.5px; opacity: .8; white-space: nowrap; }
+.ev .early { font-size: 13px; font-weight: 500; }
+.ev .st { font: 600 13.5px var(--body); margin-top: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev.move { background: var(--move); color: var(--move-ink); }
+.ev.keep { background: var(--keep-bg); color: var(--ink); border-color: var(--keep); }
+.ev.keep .st { color: var(--keep); }
+.ev.test { background: var(--test-bg); color: var(--ink); border: 1.5px dashed var(--test); }
+.ev.test .st, .ev.test .early, .ev.keep .early { color: var(--test); }
+.ev.open { outline: 2.5px solid var(--now); outline-offset: 1px; }
+.nowline { position: absolute; left: -6px; right: 0; height: 2px; background: var(--now); z-index: 5; pointer-events: none; }
+.nowline::before { content: ""; position: absolute; left: 0; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--now); }
+.nowtag { position: absolute; right: 8px; transform: translateY(-120%); font: 600 13px var(--body); color: var(--now); z-index: 5; background: var(--surface); padding: 0 4px; border-radius: 4px; }
+
+.foot { font-size: 14px; color: var(--muted); display: grid; gap: 4px; max-width: 80ch; }
+kbd { font: 500 12.5px var(--body); border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 4px; padding: 0 6px; background: var(--surface); }
+@media (prefers-reduced-motion: no-preference) { button { transition: border-color .1s, background-color .1s; } }
+</style>
+
+<div class="wrap">
+<div class="top">
+  <div class="title">
+    <div class="brand">Send Calendar</div>
+    <h1 class="date" id="daytitle"></h1>
+    <div class="season" id="season"></div>
+  </div>
+  <div class="controls">
+    <button type="button" id="today">Today</button>
+    <button type="button" class="icon" id="prev" aria-label="Previous day">‹</button>
+    <button type="button" class="icon" id="next" aria-label="Next day">›</button>
+    <button type="button" id="copy">Copy run sheet</button>
+    <span class="copied" id="copied" role="status" hidden>Copied</span>
+  </div>
+</div>
+
+<div class="banner" id="banner" hidden></div>
+
+<div class="shell">
+  <aside class="side">
+    <div>
+      <div class="mhead">
+        <button type="button" class="icon" id="mprev" aria-label="Previous month">‹</button>
+        <b id="mtitle"></b>
+        <button type="button" class="icon" id="mnext" aria-label="Next month">›</button>
+      </div>
+      <div class="month" id="month"></div>
+      <p class="mnote" id="mnote"></p>
+    </div>
+    <div>
+      <h2 id="openhead">Open now</h2>
+      <div id="openbody"></div>
+    </div>
+    <div>
+      <h2>Key</h2>
+      <div class="legend">
+        <span><span class="sw move"></span>Move: a better window was found</span>
+        <span><span class="sw keep"></span>Keep: current timing is the best</span>
+        <span><span class="sw test"></span>Testing: keep current timing for now</span>
+      </div>
+    </div>
+  </aside>
+
+  <section class="cal" aria-label="Send windows for the day">
+    <div class="calscroll"><div class="calinner">
+      <div class="colhead"><div>HQ time</div><div><span id="hsub"></span><span>Shaded: office hours 09:00 to 18:00</span></div></div>
+      <div class="body" id="grid"></div>
+    </div></div>
+  </section>
+</div>
+
+<div class="foot">
+  <p><strong>Sample data.</strong> The windows below are invented to demonstrate the calendar. With real data, each window comes from campaign click rates within 72 hours of the send; Move windows must beat the country's most used slot and hold up under every check, and Testing countries need an A/B/C send-time test before any change.</p>
+  <p>Hover an event for its details. Use <kbd>←</kbd> and <kbd>→</kbd> to change day and <kbd>T</kbd> for today. Edit the WINDOWS list in this file to load your own results.</p>
+</div>
+</div>
+
+<script>
+/* Send windows. Edit this list to update the calendar. start/end are local hours on the recipient's clock. */
+const WINDOWS = [
+  { country: "Germany",       tz: "Europe/Berlin",       abbr: "CET",  start: 9,  end: 12, status: "move", was: "15:00–18:00", lift: "+28 %" },
+  { country: "Brazil",        tz: "America/Sao_Paulo",   abbr: "BRT",  start: 18, end: 21, status: "move", was: "12:00–15:00", lift: "+41 %" },
+  { country: "Australia",     tz: "Australia/Sydney",    abbr: "AEDT", start: 6,  end: 9,  status: "move", was: "12:00–15:00", lift: "+19 %" },
+  { country: "United States", tz: "America/New_York",    abbr: "ET",   start: 12, end: 15, status: "keep" },
+  { country: "France",        tz: "Europe/Paris",        abbr: "CET",  start: 9,  end: 12, status: "keep" },
+  { country: "Canada",        tz: "America/Toronto",     abbr: "ET",   start: 15, end: 18, status: "keep" },
+  { country: "Spain",         tz: "Europe/Madrid",       abbr: "CET",  start: 18, end: 21, status: "test", hint: "21:00–24:00 CET looked better but did not hold up" },
+  { country: "Poland",        tz: "Europe/Warsaw",       abbr: "CET",  start: 12, end: 15, status: "test", hint: "No window clearly better yet" }
+];
+const HQ_TZ = "UTC"; // the clock your scheduler uses, any IANA zone such as "Europe/London"
+const LABEL = { move: "Move", keep: "Keep", test: "Testing" };
+const RANK = { move: 0, keep: 1, test: 2 };
+
+function parts(tz, d) {
+  const p = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit",
+    day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(d);
+  const g = t => +p.find(x => x.type === t).value;
+  return { y: g("year"), m: g("month"), d: g("day"), h: g("hour") % 24, min: g("minute") };
+}
+function offsetMin(tz, d) {
+  const p = parts(tz, d);
+  return (Date.UTC(p.y, p.m - 1, p.d, p.h, p.min) - Math.floor(d.getTime() / 60000) * 60000) / 60000;
+}
+const pad = n => String(n).padStart(2, "0");
+const hm = m => { m = ((m % 1440) + 1440) % 1440; return pad(Math.floor(m / 60)) + ":" + pad(m % 60); };
+const hmEnd = m => (m === 1440 ? "24:00" : hm(m));
+const fmtLocal = w => pad(w.start) + ":00–" + (w.end === 24 ? "24:00" : pad(w.end) + ":00");
+const isoOf = d => d.toISOString().slice(0, 10);
+function hqToday() { const p = parts(HQ_TZ, new Date()); return `${p.y}-${pad(p.m)}-${pad(p.d)}`; }
+function noonUTC(iso) { const [y, m, d] = iso.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d, 12)); }
+function addDays(iso, n) { const d = noonUTC(iso); d.setUTCDate(d.getUTCDate() + n); return isoOf(d); }
+const hqOffOn = iso => offsetMin(HQ_TZ, noonUTC(iso));
+const isDst = iso => hqOffOn(iso) !== hqOffOn(addDays(iso, -1));
+const longDate = iso => noonUTC(iso).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
+function compute(iso) {
+  const ref = noonUTC(iso), cyOff = offsetMin(HQ_TZ, ref);
+  return WINDOWS.map(w => {
+    const diff = offsetMin(w.tz, ref) - cyOff;
+    const s = w.start * 60 - diff, e = w.end * 60 - diff;
+    return { ...w, s: ((s % 1440) + 1440) % 1440, len: e - s, diffMin: diff };
+  }).sort((a, b) => a.s - b.s || RANK[a.status] - RANK[b.status] || a.country.localeCompare(b.country));
+}
+
+/* Overlapping events go side by side in lanes, the way calendar apps do it. */
+function layout(segs) {
+  segs.sort((x, y) => x.a - y.a || (y.b - y.a) - (x.b - x.a) || RANK[x.r.status] - RANK[y.r.status]);
+  let cluster = [], lanes = [], clusterEnd = -1;
+  const flush = () => { cluster.forEach(s => s.n = lanes.length); cluster = []; lanes = []; };
+  for (const s of segs) {
+    if (s.a >= clusterEnd && cluster.length) flush();
+    let i = lanes.findIndex(end => end <= s.a);
+    if (i < 0) { i = lanes.length; lanes.push(0); }
+    lanes[i] = s.b; s.lane = i; cluster.push(s); clusterEnd = Math.max(clusterEnd, s.b);
+  }
+  flush();
+  return segs;
+}
+
+const el = id => document.getElementById(id);
+let selected = hqToday();
+let view = selected.slice(0, 7);
+
+function renderMonth() {
+  const [y, m] = view.split("-").map(Number);
+  const first = new Date(Date.UTC(y, m - 1, 1, 12));
+  el("mtitle").textContent = first.toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+  const start = addDays(isoOf(first), -((first.getUTCDay() + 6) % 7));
+  const box = el("month"); box.replaceChildren();
+  ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].forEach(t => { const d = document.createElement("div"); d.className = "dow"; d.textContent = t; box.append(d); });
+  const today = hqToday();
+  for (let i = 0; i < 42; i++) {
+    const iso = addDays(start, i), d = noonUTC(iso);
+    const b = document.createElement("button"); b.type = "button"; b.textContent = d.getUTCDate();
+    const cls = [];
+    if (iso.slice(0, 7) !== view) cls.push("out");
+    if (i % 7 >= 5) cls.push("we");
+    if (iso === today) cls.push("today");
+    if (iso === selected) cls.push("sel");
+    const dst = isDst(iso);
+    if (dst) cls.push("dst");
+    b.className = cls.join(" ");
+    b.setAttribute("aria-label", longDate(iso) + (dst ? ", HQ clocks change" : ""));
+    if (iso === selected) b.setAttribute("aria-current", "date");
+    b.addEventListener("click", () => select(iso));
+    box.append(b);
+  }
+  let next = null;
+  for (let i = 1; i <= 370; i++) { const iso = addDays(selected, i); if (isDst(iso)) { next = iso; break; } }
+  const note = el("mnote"); note.replaceChildren();
+  if (next) {
+    const later = hqOffOn(next) > hqOffOn(addDays(next, -1));
+    const dot = document.createElement("span"); dot.className = "dot";
+    note.append(dot, document.createTextNode(`HQ changes its clocks on ${noonUTC(next).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}. Most windows then sit one hour ${later ? "later" : "earlier"} on the HQ clock.`));
+  }
+}
+
+function renderGrid(rows, iso) {
+  const grid = el("grid"); grid.replaceChildren();
+  const segs = [];
+  for (const r of rows) {
+    if (r.s + r.len <= 1440) segs.push({ r, a: r.s, b: r.s + r.len });
+    else { segs.push({ r, a: r.s, b: 1440 }); segs.push({ r, a: 0, b: r.s + r.len - 1440 }); }
+  }
+  const isToday = iso === hqToday();
+  const nowP = parts(HQ_TZ, new Date()), nowMin = nowP.h * 60 + nowP.min;
+  let h0 = Math.max(0, Math.floor(Math.min(...segs.map(s => s.a)) / 60) - 1);
+  let h1 = Math.min(24, Math.ceil(Math.max(...segs.map(s => s.b)) / 60) + 1);
+  h0 = Math.min(h0, 8); h1 = Math.max(h1, 19);
+  const H = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--hour")) || 76;
+  const y = m => (m / 60 - h0) * H;
+  const total = (h1 - h0) * H;
+
+  const hours = document.createElement("div"); hours.className = "hours"; hours.style.height = total + "px";
+  for (let h = h0 + 1; h < h1; h++) { const s = document.createElement("span"); s.style.top = y(h * 60) + "px"; s.textContent = pad(h) + ":00"; hours.append(s); }
+  const lane = document.createElement("div"); lane.className = "lane"; lane.style.height = total + "px";
+  const oa = Math.max(9, h0), oz = Math.min(18, h1);
+  if (oz > oa) { const ob = document.createElement("div"); ob.className = "officeband"; ob.style.top = y(oa * 60) + "px"; ob.style.height = (oz - oa) * H + "px"; lane.append(ob); }
+  for (let h = h0; h <= h1; h++) {
+    const l = document.createElement("div"); l.className = "hline"; l.style.top = y(h * 60) + "px"; lane.append(l);
+    if (h < h1) { const hl = document.createElement("div"); hl.className = "hline half"; hl.style.top = y(h * 60 + 30) + "px"; lane.append(hl); }
+  }
+  const evbox = document.createElement("div"); evbox.style.cssText = "position:absolute;left:6px;right:6px;top:0;bottom:0";
+  lane.append(evbox);
+  for (const s of layout(segs)) {
+    const r = s.r, open = isToday && nowMin >= s.a && nowMin < s.b;
+    const e = document.createElement("div"); e.className = "ev " + r.status + (open ? " open" : "");
+    const w = 100 / s.n;
+    e.style.left = `calc(${w * s.lane}% + 3px)`; e.style.width = `calc(${w}% - 6px)`;
+    e.style.top = (y(s.a) + 2) + "px"; e.style.height = (y(s.b) - y(s.a) - 4) + "px";
+    const b = document.createElement("b"); b.textContent = r.country;
+    const lt = document.createElement("div"); lt.className = "lt"; lt.textContent = `${fmtLocal(r)} ${r.abbr}`;
+    const cy = document.createElement("div"); cy.className = "cy"; cy.textContent = `${hm(r.s)}–${hmEnd(r.s + r.len)} HQ time`;
+    const st = document.createElement("div"); st.className = "st";
+    st.textContent = r.status === "move" ? `Move, ${r.lift} clicks` : LABEL[r.status];
+    e.append(b, lt, cy);
+    if (r.s < 540) { const early = document.createElement("div"); early.className = "early"; early.textContent = "Schedule the day before"; e.append(early); }
+    e.append(st);
+    e.title = `${r.country}: ${hm(r.s)}–${hmEnd(r.s + r.len)} HQ, ${fmtLocal(r)} ${r.abbr}. ${LABEL[r.status]}` +
+      (r.status === "move" ? `. Was ${r.was}, ${r.lift} click rate` : "") + (r.hint ? `. ${r.hint}` : "");
+    evbox.append(e);
+  }
+  if (isToday && nowMin >= h0 * 60 && nowMin <= h1 * 60) {
+    const n = document.createElement("div"); n.className = "nowline"; n.style.top = (y(nowMin) - 1) + "px"; lane.append(n);
+    const t = document.createElement("div"); t.className = "nowtag"; t.style.top = y(nowMin) + "px"; t.textContent = "Now " + hm(nowMin); lane.append(t);
+  }
+  grid.append(hours, lane);
+  const moved = rows.filter(r => r.status === "move").length, dow = noonUTC(iso).getUTCDay();
+  el("hsub").innerHTML = "";
+  const strong = document.createElement("strong"); strong.textContent = `${rows.length} send windows`;
+  el("hsub").append(strong, document.createTextNode(`, ${moved} of them moved` + (dow === 0 ? ". Sundays usually have no sends." : "")));
+}
+
+function renderOpen(rows, iso) {
+  const body = el("openbody"); body.replaceChildren();
+  const list = items => { const ul = document.createElement("ul"); ul.className = "openlist"; items.forEach(([name, time, live]) => {
+    const li = document.createElement("li"); const n = document.createElement("span");
+    if (live) { const dot = document.createElement("span"); dot.className = "livedot"; n.append(dot); }
+    n.append(document.createTextNode(name)); const t = document.createElement("span"); t.className = "t"; t.textContent = time; li.append(n, t); ul.append(li); });
+    body.append(ul); };
+  if (iso !== hqToday()) {
+    el("openhead").textContent = "First to send";
+    list(rows.slice(0, 4).map(r => [r.country, hm(r.s)]));
+    return;
+  }
+  el("openhead").textContent = "Open now";
+  const p = parts(HQ_TZ, new Date()), now = p.h * 60 + p.min;
+  const open = rows.filter(r => (now >= r.s && now < r.s + r.len) || now + 1440 < r.s + r.len);
+  if (open.length) list(open.map(r => [r.country, "until " + hmEnd((r.s + r.len) % 1440 || 1440), true]));
+  else {
+    const q = document.createElement("p"); q.className = "quiet";
+    const next = rows.find(r => r.s > now);
+    q.textContent = `No window is open at ${hm(now)}.` + (next ? ` ${next.country} opens at ${hm(next.s)}.` : " The next one opens tomorrow.");
+    body.append(q);
+  }
+}
+
+function render() {
+  const iso = selected, rows = compute(iso), off = hqOffOn(iso);
+  el("daytitle").textContent = noonUTC(iso).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  el("season").textContent = `${noonUTC(iso).getUTCFullYear()}, HQ time is ${off === 0 ? "UTC" : "UTC" + (off > 0 ? "+" : "−") + Math.abs(off) / 60}`;
+  const banner = el("banner");
+  if (isDst(iso)) {
+    const later = off > hqOffOn(addDays(iso, -1));
+    banner.hidden = false;
+    banner.textContent = `HQ changes its clocks today. From today most windows sit one hour ${later ? "later" : "earlier"} on the HQ clock than yesterday.`;
+  } else banner.hidden = true;
+  renderMonth(); renderGrid(rows, iso); renderOpen(rows, iso);
+  try { localStorage.setItem("sendcal-day", iso === hqToday() ? "" : iso); } catch (e) {}
+}
+function select(iso) { selected = iso; view = iso.slice(0, 7); render(); }
+function shiftMonth(n) { const [y, m] = view.split("-").map(Number); view = isoOf(new Date(Date.UTC(y, m - 1 + n, 1, 12))).slice(0, 7); renderMonth(); }
+
+el("prev").addEventListener("click", () => select(addDays(selected, -1)));
+el("next").addEventListener("click", () => select(addDays(selected, 1)));
+el("today").addEventListener("click", () => select(hqToday()));
+el("mprev").addEventListener("click", () => shiftMonth(-1));
+el("mnext").addEventListener("click", () => shiftMonth(1));
+document.addEventListener("keydown", e => {
+  if (e.altKey || e.ctrlKey || e.metaKey || /input|textarea|select/i.test(e.target.tagName)) return;
+  if (e.key === "ArrowLeft") select(addDays(selected, -1));
+  else if (e.key === "ArrowRight") select(addDays(selected, 1));
+  else if (e.key === "t" || e.key === "T") select(hqToday());
+});
+el("copy").addEventListener("click", () => {
+  const rows = compute(selected);
+  const text = "Send windows, " + longDate(selected) + " (HQ time)\n" + rows.map(r =>
+    `${hm(r.s)}–${hmEnd(r.s + r.len)}  ${r.country.padEnd(13)} ${fmtLocal(r)} ${r.abbr}  ${LABEL[r.status]}${r.s < 540 ? "  (schedule the day before)" : ""}`).join("\n");
+  const msg = el("copied");
+  const done = () => { msg.hidden = false; setTimeout(() => { msg.hidden = true; msg.textContent = "Copied"; }, 2000); };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done, () => { msg.textContent = "Copy was blocked by the browser"; done(); });
+  } else { msg.textContent = "Copy was blocked by the browser"; done(); }
+});
+
+let saved = "";
+try { saved = localStorage.getItem("sendcal-day") || ""; } catch (e) {}
+if (/^\d{4}-\d{2}-\d{2}$/.test(saved)) { selected = saved; view = saved.slice(0, 7); }
+render();
+setInterval(() => { if (selected === hqToday()) render(); }, 60000);
+</script>

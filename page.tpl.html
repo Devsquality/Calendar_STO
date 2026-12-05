@@ -1,0 +1,252 @@
+<title>Send Time Optimization</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column with wide figure blocks that scroll sideways on phones */
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --fg: #15181d; --fg2: #4a4f58; --muted: #7b808a; --rule: #dfe2e7;
+  --accent: #2a78d6;
+  --d-n2: #e34948; --d-n1: #f2a9a8; --d-z: #e9e8e4; --d-p1: #86b6ef; --d-p2: #256abf;
+  --t-dark: #15181d; --t-light: #ffffff;
+  --s1: #eef4fc; --s2: #cde2fb; --s3: #9ec5f4; --s4: #5598e7; --s5: #2a78d6; --s6: #184f95;
+  --empty: #f0f1f3; --hqband: #eef4fc; --tip-bg: #15181d; --tip-fg: #f6f7f9;
+  --good: #0ca30c; --warn: #b77f00; --crit: #d03b3b;
+  --display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121417; --surface: #1a1d21; --fg: #eef0f3; --fg2: #b9bec6; --muted: #8a909a; --rule: #2c3036;
+  --accent: #5598e7;
+  --d-n2: #e66767; --d-n1: #7a3434; --d-z: #383835; --d-p1: #1c5cab; --d-p2: #6da7ec;
+  --t-dark: #121417; --t-light: #eef0f3;
+  --s1: #1b2533; --s2: #183457; --s3: #1c5cab; --s4: #2a78d6; --s5: #5598e7; --s6: #9ec5f4;
+  --empty: #1f2226; --hqband: #17202b; --tip-bg: #eef0f3; --tip-fg: #121417; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #121417; --surface: #1a1d21; --fg: #eef0f3; --fg2: #b9bec6; --muted: #8a909a; --rule: #2c3036;
+  --accent: #5598e7;
+  --d-n2: #e66767; --d-n1: #7a3434; --d-z: #383835; --d-p1: #1c5cab; --d-p2: #6da7ec;
+  --t-dark: #121417; --t-light: #eef0f3;
+  --s1: #1b2533; --s2: #183457; --s3: #1c5cab; --s4: #2a78d6; --s5: #5598e7; --s6: #9ec5f4;
+  --empty: #1f2226; --hqband: #17202b; --tip-bg: #eef0f3; --tip-fg: #121417; color-scheme: dark; }
+
+body { background: var(--bg); color: var(--fg); font: 15px/1.6 var(--body); }
+.wrap { max-width: 1120px; margin: 0 auto; padding-block: 40px 72px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 44px; }
+.wrap > * { min-width: 0; }
+h1, h2, h3 { font-family: var(--display); font-weight: 600; text-wrap: balance; margin: 0; letter-spacing: -0.005em; }
+h1 { font-size: clamp(30px, 5vw, 42px); line-height: 1.1; }
+h2 { font-size: 24px; line-height: 1.2; }
+h3 { font-size: 17px; }
+p { margin: 0; max-width: 68ch; color: var(--fg2); }
+.eyebrow { font: 500 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+section { display: grid; gap: 14px; }
+.lede { font-size: 17px; color: var(--fg2); }
+.meta { font: 13px/1.5 var(--mono); color: var(--muted); }
+.findings { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; counter-reset: f; }
+.findings li { display: grid; grid-template-columns: 28px 1fr; gap: 10px; color: var(--fg2); max-width: 76ch; }
+.findings li::before { counter-increment: f; content: counter(f); font: 600 13px/24px var(--mono); color: var(--accent); }
+.findings b { color: var(--fg); font-weight: 600; }
+.fig { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 18px 18px 14px; display: grid; gap: 12px; }
+.scroll { overflow-x: auto; }
+svg text { font-family: var(--mono); }
+.ax { font-size: 11px; fill: var(--muted); }
+.rl { font: 500 13px var(--body); fill: var(--fg); }
+.cv { font-size: 11.5px; font-weight: 500; } .cn { font-size: 9.5px; opacity: .8; }
+.n2 { fill: var(--d-n2); } .n1 { fill: var(--d-n1); } .z { fill: var(--d-z); } .p1 { fill: var(--d-p1); } .p2 { fill: var(--d-p2); }
+.n2t, .p2t { fill: var(--t-light); } .n1t, .zt, .p1t { fill: var(--fg); }
+.empty { fill: var(--empty); }
+.thin rect { opacity: .5; } .thin text { opacity: .75; }
+.s1 { fill: var(--s1); } .s2 { fill: var(--s2); } .s3 { fill: var(--s3); } .s4 { fill: var(--s4); } .s5 { fill: var(--s5); } .s6 { fill: var(--s6); }
+.cell { cursor: default; } .cell:hover rect { stroke: var(--fg); stroke-width: 1.5; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; font: 12px var(--mono); color: var(--muted); }
+.sw { display: inline-flex; align-items: center; gap: 6px; }
+.sw i { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+.caption { font-size: 13px; color: var(--muted); max-width: 80ch; }
+#tip { position: fixed; pointer-events: none; background: var(--tip-bg); color: var(--tip-fg); font: 12px/1.45 var(--body);
+  padding: 8px 10px; border-radius: 6px; max-width: 280px; z-index: 20; }
+#tip b { display: block; font-weight: 600; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+thead th { font: 500 11px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+tbody th { font-weight: 600; white-space: nowrap; }
+td { color: var(--fg2); }
+.mono, .num { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.num { text-align: right; }
+.muted { color: var(--muted); }
+.conf { font: 500 11px var(--mono); padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.c-moderate { color: var(--accent); } .c-weak { color: var(--muted); } .c-test, .c-no { color: var(--warn); }
+details summary { cursor: pointer; font: 500 13px var(--mono); color: var(--accent); }
+details[open] summary { margin-bottom: 10px; }
+.steps { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.steps li { display: grid; grid-template-columns: 130px 1fr; gap: 16px; padding-top: 14px; border-top: 1px solid var(--rule); }
+.steps li > div { min-width: 0; }
+.steps .k { font: 500 12px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding-top: 2px; }
+.steps p + p { margin-top: 8px; }
+.arms { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.arm { border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px; background: var(--surface); display: grid; gap: 4px; }
+.arm .c { font: 600 15px var(--display); color: var(--fg); }
+.arm .w { font: 13px var(--mono); color: var(--fg2); }
+@media (max-width: 640px) { .steps li { grid-template-columns: 1fr; gap: 6px; } }
+@media (prefers-reduced-motion: no-preference) { .cell rect { transition: stroke .1s; } }
+
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 470px), 1fr)); gap: 18px; }
+.pair > div { min-width: 0; display: grid; gap: 8px; align-content: start; }
+.clock { display: inline-flex; align-items: center; gap: 8px; font: 500 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--fg2); }
+.clock i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; border: 2px solid var(--accent); }
+.clock.hqc i { background: var(--accent); }
+td.hq, th.hq { background: var(--hqband); color: var(--fg); }
+.cell:focus { outline: none; } .cell:focus rect { stroke: var(--fg); stroke-width: 2; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.kpi { border-top: 2px solid var(--rule); padding-top: 8px; display: grid; gap: 2px; }
+.kpi b { font: 600 22px var(--display); color: var(--fg); font-variant-numeric: tabular-nums; }
+.kpi span { font-size: 12.5px; color: var(--muted); }
+.c-keep { color: var(--good); }
+tr.rec td { background: var(--hqband); }
+tr.rec td.hq { font-weight: 600; }
+.correction { border-left: 3px solid var(--fg); background: var(--hqband); padding: 10px 14px; border-radius: 4px; font-size: 14px; }
+
+.chip { display: inline-block; font: 500 11px/1 var(--mono); letter-spacing: .04em; text-transform: uppercase; padding: 4px 7px; border-radius: 4px; white-space: nowrap; }
+.chip.move { color: var(--accent); background: var(--hqband); }
+.chip.keep { color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }
+.chip.test { color: var(--warn); background: color-mix(in srgb, var(--warn) 16%, transparent); }
+.cell.pick rect { stroke: var(--fg); stroke-width: 2.5; }
+.how { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13.5px; color: var(--fg2); align-items: center; }
+.how .sw i { width: 16px; height: 16px; }
+.switch { display: inline-flex; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; }
+.switch button { font: 500 13px var(--body); background: var(--surface); color: var(--fg2); border: 0; padding: 7px 14px; cursor: pointer; min-height: 34px; }
+.switch button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.switch button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.figtop { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+.calendar-link { display: inline-flex; gap: 8px; align-items: center; font: 500 14px var(--body); color: var(--accent); text-decoration: none; border: 1px solid var(--accent); border-radius: 6px; padding: 7px 14px; width: fit-content; }
+.calendar-link:hover { background: var(--hqband); }
+details.more { border-top: 1px solid var(--rule); padding-top: 18px; }
+details.more > summary { font: 600 18px var(--display); color: var(--fg); cursor: pointer; }
+details.more > div { display: grid; gap: 36px; margin-top: 24px; }
+.correction { border-left: 3px solid var(--warn); background: var(--surface); padding: 10px 14px; border-radius: 4px; font-size: 14px; color: var(--fg2); max-width: 76ch; }
+.correction b { color: var(--fg); }
+</style>
+
+<div class="wrap">
+<header style="display:grid;gap:14px">
+  <div class="eyebrow">Mailjet · marketing email</div>
+  <h1>When to send, country by country</h1>
+  <p class="lede">{{LEDE}}</p>
+  <div class="kpis">{{KPIS}}</div>
+  <div class="correction" role="note">{{CORRECTION}}</div>
+</header>
+
+<section>
+  <h2>Best send window per country</h2>
+  <p>HQ time is what goes into the scheduler. These are winter times. The calendar gives the right HQ time for any date.</p>
+  <div class="fig scroll">
+    <table>
+      <thead><tr><th>Country</th><th class="hq">Send at (HQ)</th><th>Their time</th><th>Status</th><th>Why</th></tr></thead>
+      <tbody>{{SIMPLE}}</tbody>
+    </table>
+  </div>
+  <a class="calendar-link" href="calendar/send-calendar.html" target="_blank" rel="noopener">Open the Send Calendar →</a>
+</section>
+
+<section>
+  <h2>What the data says</h2>
+  <ol class="findings">{{FINDINGS}}</ol>
+</section>
+
+<section>
+  <h2>Click rate by send time</h2>
+  <p>Each cell is the share of delivered emails that got a click within 72 hours, for campaigns sent in that 3-hour window. n is the number of campaigns behind it.</p>
+  <div class="fig">
+    <div class="figtop">
+      <div class="how">
+        <span class="sw"><i style="background:var(--d-p2)"></i>better than this country's usual</span>
+        <span class="sw"><i style="background:var(--d-z)"></i>about usual</span>
+        <span class="sw"><i style="background:var(--d-n2)"></i>worse than usual</span>
+        <span class="sw"><i style="background:var(--d-p1);opacity:.5"></i>faded: under 3 sends, could be luck</span>
+        <span class="sw"><i style="background:transparent;border:2.5px solid var(--fg)"></i>recommended window</span>
+      </div>
+      <div class="switch" role="group" aria-label="Clock">
+        <button type="button" id="clk-local" aria-pressed="true">Their time</button>
+        <button type="button" id="clk-hq" aria-pressed="false">HQ time</button>
+      </div>
+    </div>
+    <div class="scroll" id="grid-local">{{SVG_LOCAL}}</div>
+    <div class="scroll" id="grid-hq" hidden>{{SVG_HQ}}</div>
+    <p class="caption">Colours compare each cell with the same country's average, never with other countries. Hover or tab to a cell for the exact numbers.</p>
+  </div>
+</section>
+
+<section>
+  <h2>Next step: prove it with a test</h2>
+  <p>{{TEST_SHORT}}</p>
+</section>
+
+<details class="more">
+  <summary>More detail: opens, reading hours, evidence and method</summary>
+  <div>
+<section>
+  <h2>Open rate by send time</h2>
+  <p>Opened emails divided by delivered. Opens include automatic opens by Apple Mail, so compare windows within a country only.</p>
+  <div class="fig"><div class="pair">
+    <div><span class="clock"><i></i>Their time</span><div class="scroll">{{OPEN_LOCAL}}</div></div>
+    <div><span class="clock hqc"><i></i>HQ time</span><div class="scroll">{{OPEN_HQ}}</div></div>
+  </div></div>
+</section>
+<section>
+  <h2>When clients click</h2>
+  <p>{{ACT_CAPTION}} Darker means more of that country's clicks happen in that hour.</p>
+  <div class="fig"><div class="pair">
+    <div><span class="clock"><i></i>Their time</span><div class="scroll">{{ACT_LOCAL}}</div></div>
+    <div><span class="clock hqc"><i></i>HQ time</span><div class="scroll">{{ACT_HQ}}</div></div>
+  </div></div>
+</section>
+<section>
+  <h2>Evidence per country</h2>
+  <div class="fig scroll"><table>
+    <thead><tr><th>Country</th><th>Local window</th><th class="hq">HQ winter</th><th>HQ summer</th><th>UTC</th><th>v1 call</th><th>Confidence</th><th>Evidence</th></tr></thead>
+    <tbody>{{RECS}}</tbody>
+  </table></div>
+  <p class="caption">{{RECS_CAPTION}}</p>
+</section>
+<section>
+  <h2>{{SPOT}}, send by send</h2>
+  <div class="fig scroll"><table>
+    <thead><tr><th>Date</th><th>Local start</th><th class="hq">HQ start</th><th>Campaign</th><th>Type</th><th class="num">Delivered</th><th class="num">Open rate</th><th class="num">Click rate</th><th class="num">Click-to-open</th></tr></thead>
+    <tbody>{{INDO}}</tbody>
+  </table></div>
+</section>
+<section>
+  <h2>Method</h2>
+  {{METHOD}}
+</section>
+  </div>
+</details>
+</div>
+<div id="tip" hidden></div>
+<script>
+(() => {
+  const tip = document.getElementById('tip');
+  document.querySelectorAll('.cell').forEach(g => {
+    const show = e => {
+      const [a, ...rest] = g.dataset.tip.split('|');
+      tip.innerHTML = '<b></b>' + rest.map(() => '<div></div>').join('');
+      tip.querySelector('b').textContent = a;
+      tip.querySelectorAll('div').forEach((d, i) => d.textContent = rest[i]);
+      tip.hidden = false;
+      const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8);
+      const y = e.clientY + 16 + tip.offsetHeight > innerHeight ? e.clientY - tip.offsetHeight - 10 : e.clientY + 16;
+      tip.style.left = x + 'px'; tip.style.top = y + 'px';
+    };
+    g.addEventListener('mousemove', show);
+    g.addEventListener('mouseleave', () => tip.hidden = true);
+    g.addEventListener('focus', () => { const r = g.getBoundingClientRect(); show({clientX: r.right, clientY: r.bottom}); });
+    g.addEventListener('blur', () => tip.hidden = true);
+  });
+  const L = document.getElementById('clk-local'), C = document.getElementById('clk-hq');
+  const gl = document.getElementById('grid-local'), gc = document.getElementById('grid-hq');
+  const set = hq => { gl.hidden = hq; gc.hidden = !hq; L.setAttribute('aria-pressed', String(!hq)); C.setAttribute('aria-pressed', String(hq)); };
+  L.addEventListener('click', () => set(false)); C.addEventListener('click', () => set(true));
+})();
+</script>

@@ -1,0 +1,11 @@
+# Raw and derived data (contact-level click data, never commit)
+data/
+.env
+.env.*
+__pycache__/
+# Local working notes and archived versions
+RESUME.md
+_old/
+
+# Generated from real campaign data
+send-time-optimization.html
